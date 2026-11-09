@@ -110,6 +110,20 @@
   </form>
 </dialog>
 
+<dialog id="dlgRegistro" class="ancho">
+  <form method="dialog" class="dlg">
+    <h2>Registrar evaluación recibida</h2>
+    <p id="regIntro"></p>
+    <div id="regEvaluaciones"></div>
+    <label class="campo"><span>Comentario final (opcional)</span><textarea id="regComentario" rows="3" maxlength="1500"></textarea></label>
+    <label class="campo"><span>Nota de auditoría</span><textarea id="regObservacion" rows="2" maxlength="800"></textarea></label>
+    <div class="acciones">
+      <button class="btn sec" value="no">Cancelar</button>
+      <button class="btn" value="si">Guardar como evaluación digitada</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgConfirmar">
   <form method="dialog" class="dlg">
     <h2 id="confTitulo"></h2>

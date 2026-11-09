@@ -4,7 +4,7 @@ import { normalizarCodigo } from './domain/identidad.js';
 import {
   ENTREGAS, COEV_IDS, cierrePorDefecto, msDesdeLocalChile, localChileDesdeMs, textoPlazo,
   analizarAplicacion, notaIndividual, factorValido, notaEquipoValida, filasRespuestas, filasConsolidado,
-  companerosPorCorreo, companerosIguales, DESCUENTO_SIN_COEV
+  companerosPorCorreo, companerosIguales, listaParaCoev, fichaParaCoev, integrantesDe, completitudCoev, NOTAS, DESCUENTO_SIN_COEV
 } from './domain/coevaluacion.js';
 
 const $ = s => document.querySelector(s);
@@ -91,7 +91,7 @@ async function cargar() {
 }
 
 const docsDe = ap => D.respuestas.filter(r => r.clave === ap);
-const analisisDe = ap => analizarAplicacion({ lista: D.lista, docs: docsDe(ap) });
+const analisisDe = ap => analizarAplicacion({ lista: listaParaCoev(D.lista, ap), docs: docsDe(ap) });
 const prorrogaDe = (correo, ap) => D.participantes.find(p => p.correo === correo)?.prorrogas?.[ap];
 
 function estadoAp(ap) {
@@ -210,6 +210,8 @@ function tarjetaEquipo(ap, eq, notaEq, fa) {
             <option value="">…</option>
             <option value="plazo">${Number.isFinite(pr) ? 'Cambiar plazo individual' : 'Dar plazo individual'}</option>
             ${m.estado === 'enviado' ? '<option value="reabrir">Reabrir (vuelve a borrador)</option>' : ''}
+            <option value="registrar">Registrar evaluación recibida</option>
+            ${ap !== 'coev1' ? '<option value="mover">Mover de equipo desde esta entrega</option>' : ''}
           </select></td>
         </tr>`;
       }).join('')}</tbody>
@@ -375,6 +377,41 @@ async function accionMiembro(ap, correo, accion) {
     }, { once: true });
     d.showModal();
   }
+  if (accion === 'mover') {
+    const destino = window.prompt(`Nuevo equipo para ${quien}, desde ${ENTREGAS[ap].nombre} (también afecta las entregas posteriores):`, f?.equipo || '');
+    if (destino === null) return;
+    if (!(await confirmar(`¿Mover a ${quien}?`, `Se actualizará su equipo desde ${ENTREGAS[ap].nombre}; las entregas anteriores conservarán su composición histórica.`, 'Mover'))) return;
+    if (await intentar(() => store.moverEquipoCoev(correo, ap, destino), 'Equipo actualizado con historial protegido.')) await cargar();
+  }
+  if (accion === 'registrar') abrirRegistroDocente(ap, correo);
+}
+
+function abrirRegistroDocente(ap, correo) {
+  const ficha = fichaParaCoev(D.lista.find(f => f.correo === correo), ap);
+  const integrantes = integrantesDe(ficha);
+  $('#regIntro').innerHTML = `<b>${esc(ficha.nombre)}</b> · ${ENTREGAS[ap].nombre} · Equipo ${esc(ficha.equipo)}. Esto deja una respuesta enviada y auditada como digitada por docente.`;
+  $('#regEvaluaciones').innerHTML = integrantes.map(p => `<fieldset class="registro-eval" data-correo="${esc(p.correo)}">
+    <legend>${esc(p.nombre)}${p.yo ? ' · autoevaluación provisional' : ''}</legend>
+    <label class="campo"><span>Tareas</span><textarea data-campo="tareas" rows="2" maxlength="800"></textarea></label>
+    <label class="campo"><span>Entregado</span><textarea data-campo="entregado" rows="2" maxlength="800"></textarea></label>
+    <label class="campo"><span>Nota</span><select data-campo="nota"><option value="">—</option>${NOTAS.map(n => `<option value="${n}">${n1(n)}</option>`).join('')}</select></label>
+  </fieldset>`).join('');
+  $('#regComentario').value = '';
+  $('#regObservacion').value = 'Autoevaluación provisional ingresada por el docente; reemplazar cuando Javiera envíe su autoevaluación.';
+  const d = $('#dlgRegistro');
+  d.addEventListener('close', async () => {
+    if (d.returnValue !== 'si') return;
+    const evaluaciones = Object.fromEntries([...$('#regEvaluaciones').querySelectorAll('[data-correo]')].map(x => {
+      const leer = k => x.querySelector(`[data-campo="${k}"]`).value;
+      return [x.dataset.correo, { tareas: leer('tareas'), entregado: leer('entregado'), nota: Number(leer('nota')) }];
+    }));
+    const datos = { evaluaciones, comentario: $('#regComentario').value };
+    if (!completitudCoev(datos, integrantes.map(p => p.correo)).completa) return toast('Completa tareas, entregado y nota para cada integrante.', true);
+    if (await intentar(() => store.registrarCoevDocente(correo, ap, datos, integrantes.map(p => p.correo), {
+      origen: 'Correo digitado por docente', observacion: $('#regObservacion').value
+    }), 'Evaluación recibida registrada.')) await cargar();
+  }, { once: true });
+  d.showModal();
 }
 
 function abrirTraspaso(ap) {

@@ -112,6 +112,21 @@ export function companerosIguales(a = [], b = []) {
   return k(a) === k(b);
 }
 
+// Cada entrega puede conservar una foto propia de los equipos. Esto permite
+// mover a alguien para entregas posteriores sin reescribir qué equipo veía en
+// una entrega ya realizada. Los cursos creados antes de esta mejora siguen
+// funcionando: mientras no exista una foto se usa la lista vigente.
+export function fichaParaCoev(ficha, aplicacion) {
+  if (!ficha) return ficha;
+  const equipo = ficha.equiposCoev?.[aplicacion] || ficha.equipo;
+  const companeros = ficha.companerosCoev?.[aplicacion] || ficha.companeros || [];
+  return { ...ficha, equipo, companeros };
+}
+
+export function listaParaCoev(lista, aplicacion) {
+  return lista.map(f => fichaParaCoev(f, aplicacion));
+}
+
 export function limpiarCoev(datos, correos) {
   const ev = {};
   for (const c of correos) {

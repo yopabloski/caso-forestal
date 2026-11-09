@@ -32,6 +32,17 @@ test('integrantes: uno mismo primero y luego el equipo', () => {
   assert.equal(comp['d@udd.cl'].length, 0);
 });
 
+test('fotos por entrega: un cambio posterior no altera el equipo histórico', () => {
+  const f = {
+    correo: 'a@udd.cl', nombre: 'Ana', equipo: '13', companeros: [{ correo: 'b@udd.cl', nombre: 'Beto' }],
+    equiposCoev: { coev1: '02', coev2: '13' },
+    companerosCoev: { coev1: [{ correo: 'c@udd.cl', nombre: 'Caro' }], coev2: [{ correo: 'b@udd.cl', nombre: 'Beto' }] }
+  };
+  assert.equal(C.fichaParaCoev(f, 'coev1').equipo, '02');
+  assert.deepEqual(C.integrantesDe(C.fichaParaCoev(f, 'coev1')).map(x => x.correo), ['a@udd.cl', 'c@udd.cl']);
+  assert.equal(C.fichaParaCoev(f, 'coev3').equipo, '13');
+});
+
 test('completitud: exige tareas, entregado y nota con medios puntos', () => {
   const correos = ['a', 'b'];
   const largo = 'texto suficientemente largo';

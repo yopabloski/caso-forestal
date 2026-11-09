@@ -2,7 +2,7 @@
 import { store, modo } from './services/store.js';
 import {
   ENTREGAS, esCoev, NOTAS, REFERENCIA_NOTA, PREGUNTAS, PREGUNTA_FINAL, MIN_TEXTO, MAX_TEXTO,
-  integrantesDe, completitudCoev, plazoVigente, plazoEfectivo, textoPlazo
+  integrantesDe, fichaParaCoev, completitudCoev, plazoVigente, plazoEfectivo, textoPlazo
 } from './domain/coevaluacion.js';
 import { correoValido, normalizarCorreo, rutValido, normalizarRut, formatearRut, normalizarCodigo } from './domain/identidad.js';
 
@@ -81,7 +81,7 @@ function prepararIngreso() {
         marcar($('#inCodigo'), $('#ayCodigo'), 'Esta clave es de otra actividad del curso.');
         return;
       }
-      Object.assign(S, { participante: r.participante, aplicacion: r.aplicacion, ficha: r.ficha });
+      Object.assign(S, { participante: r.participante, aplicacion: r.aplicacion, ficha: fichaParaCoev(r.ficha, r.aplicacion) });
       await continuar();
     } catch (err) {
       if (!err.code) console.error(err);
@@ -329,7 +329,7 @@ async function arrancar() {
     const ses = await store.sesionActual();
     const codigoUrl = normalizarCodigo(new URLSearchParams(location.search).get('codigo') || '');
     if (ses && esCoev(ses.aplicacion) && ses.ficha && (!codigoUrl || codigoUrl === ses.codigo)) {
-      Object.assign(S, { participante: ses.participante, aplicacion: ses.aplicacion, ficha: ses.ficha });
+      Object.assign(S, { participante: ses.participante, aplicacion: ses.aplicacion, ficha: fichaParaCoev(ses.ficha, ses.aplicacion) });
       await continuar();
     } else {
       if (ses?.participante) $('#inCorreo').value = ses.participante.correo;

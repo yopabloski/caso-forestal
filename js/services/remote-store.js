@@ -11,7 +11,7 @@ import { VERSION_ENCUESTA, limpiarRespuestas } from '../domain/encuesta.js';
 import { configInicial, APLICACION_IDS } from '../domain/modelo.js';
 import { rutasCurso } from '../domain/rutas-curso.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, limpiarCoev } from '../domain/coevaluacion.js';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, fichaParaCoev, limpiarCoev } from '../domain/coevaluacion.js';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 
@@ -302,6 +302,21 @@ export async function guardarCoev(correo, aplicacion, equipo, datos, correos, es
   }
 }
 
+// Registra una evaluación que el docente recibió por otro canal. El origen y
+// la nota provisional quedan visibles en el panel y pueden reemplazarse más
+// adelante por la versión de la estudiante.
+export async function registrarCoevDocente(correo, aplicacion, datos, correos, { origen = 'Correo digitado por docente', observacion = '' } = {}) {
+  const { db, F } = await sdk();
+  const ficha = await fichaDe(correo);
+  if (!ficha) throw error('no-en-lista', 'La estudiante no está en la lista del curso.');
+  const limpio = limpiarCoev(datos, correos);
+  await F.setDoc(ref(F, db, rutas().respuestas(correo).concat(aplicacion)), {
+    aplicacion, equipo: fichaParaCoev(ficha, aplicacion).equipo, estado: 'enviado', version: VERSION_COEV,
+    evaluaciones: limpio.evaluaciones, comentario: limpio.comentario,
+    origen, observacion, enviado: F.serverTimestamp(), actualizado: F.serverTimestamp(), inicio: F.serverTimestamp()
+  }, { merge: true });
+}
+
 // Plazo individual (prórroga) para una aplicación; null la quita.
 export async function fijarProrroga(correo, aplicacion, hastaMs) {
   const { db, F } = await sdk();
@@ -482,8 +497,49 @@ export async function cargarLista(filas) {
   const batch = F.writeBatch(db);
   actuales.forEach(d => { if (!nuevos.has(d.id)) batch.delete(d.ref); });
   const comp = companerosPorCorreo(filas);
-  for (const f of filas) batch.set(ref(F, db, r.lista.concat(f.correo)), { correo: f.correo, nombre: f.nombre, equipo: f.equipo, companeros: comp[f.correo] });
+  // merge conserva las fotos históricas de las coevaluaciones al actualizar
+  // la lista vigente desde un CSV.
+  for (const f of filas) batch.set(ref(F, db, r.lista.concat(f.correo)), { correo: f.correo, nombre: f.nombre, equipo: f.equipo, companeros: comp[f.correo] }, { merge: true });
   await batch.commit();
+}
+
+// Mueve a una persona en las fotos de equipo desde una entrega en adelante.
+// Primero materializa la lista actual como foto para todas las entregas, por
+// lo que una entrega anterior queda protegida incluso si no tenía foto aún.
+export async function moverEquipoCoev(correo, desdeAplicacion, nuevoEquipo) {
+  if (!COEV_IDS.includes(desdeAplicacion)) throw error('aplicacion', 'Entrega desconocida.');
+  const equipo = String(nuevoEquipo || '').trim().padStart(2, '0');
+  if (!/^\d{2,}$/.test(equipo)) throw error('equipo', 'Escribe un número de equipo válido.');
+  const { db, F } = await sdk();
+  const r = rutas();
+  const lista = await listarLista();
+  if (!lista.some(f => f.correo === correo)) throw error('no-en-lista', 'La estudiante no está en la lista del curso.');
+  const desde = COEV_IDS.indexOf(desdeAplicacion);
+  const fotos = Object.fromEntries(COEV_IDS.map(ap => [ap, lista.map(f => ({ ...f, equipo: f.equiposCoev?.[ap] || f.equipo }))]));
+  for (const ap of COEV_IDS.slice(desde)) fotos[ap].find(f => f.correo === correo).equipo = equipo;
+  for (const ap of COEV_IDS) {
+    const comp = companerosPorCorreo(fotos[ap]);
+    for (const f of fotos[ap]) {
+      const original = lista.find(x => x.correo === f.correo);
+      original._equiposCoev ||= {};
+      original._companerosCoev ||= {};
+      original._equiposCoev[ap] = f.equipo;
+      original._companerosCoev[ap] = comp[f.correo];
+    }
+  }
+  const vigente = lista.map(f => ({ ...f, equipo: f.correo === correo ? equipo : f.equipo }));
+  const compVigente = companerosPorCorreo(vigente);
+  for (let i = 0; i < lista.length; i += 400) {
+    const batch = F.writeBatch(db);
+    for (const f of lista.slice(i, i + 400)) {
+      const actual = vigente.find(x => x.correo === f.correo);
+      batch.update(ref(F, db, r.lista.concat(f.correo)), {
+        equipo: actual.equipo, companeros: compVigente[f.correo], equiposCoev: f._equiposCoev, companerosCoev: f._companerosCoev
+      });
+    }
+    await batch.commit();
+  }
+  return { equipo, aplicaciones: COEV_IDS.slice(desde) };
 }
 
 // Escribe en la ficha de cada estudiante quiénes son sus compañeros (lo único

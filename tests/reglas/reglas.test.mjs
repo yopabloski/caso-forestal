@@ -104,6 +104,18 @@ test('coevaluación: se guarda y envía antes del cierre; enviada queda bloquead
   await assertFails(setDoc(doc(db, coev), respCoev('borrador')));
 });
 
+test('coevaluación: la foto de equipo de la entrega prevalece sobre la lista vigente', async () => {
+  await prepararCoev(Date.now() + 3600e3);
+  await env.withSecurityRulesDisabled(async ctx => {
+    await updateDoc(doc(ctx.firestore(), lista(cursoA)), { equipo: '13', equiposCoev: { coev1: '01', coev2: '13' } });
+  });
+  const db = alumno('ana-device');
+  // E1 conserva el equipo histórico 01, aunque la lista vigente ya sea 13.
+  await assertSucceeds(setDoc(doc(db, coev), respCoev()));
+  // La misma regla rechaza un intento con el equipo vigente en una E1 histórica.
+  await assertFails(setDoc(doc(db, coev), { ...respCoev(), equipo: '13' }));
+});
+
 test('coevaluación: después de la hora de cierre no se puede guardar', async () => {
   await prepararCoev(Date.now() - 60e3);
   await assertFails(setDoc(doc(alumno('ana-device'), coev), respCoev()));

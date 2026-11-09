@@ -8,7 +8,7 @@ import { normalizarCodigo, dvRut } from '../domain/identidad.js';
 import { VERSION, soloAutorizaciones, AUT_IDS } from '../domain/consentimiento.js';
 import { VERSION_ENCUESTA, limpiarRespuestas, itemsDe, ALTERNATIVAS } from '../domain/encuesta.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, fichaParaCoev, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 
@@ -48,7 +48,7 @@ function conCoev(curso) {
 function fichaCon(db, correo) {
   const f = db.lista[correo];
   if (!f) return null;
-  return { ...clon(f), companeros: companerosPorCorreo(Object.values(db.lista))[correo] };
+  return { ...clon(f), companeros: f.companeros || companerosPorCorreo(Object.values(db.lista))[correo] };
 }
 
 function nuevaBase() {
@@ -171,7 +171,7 @@ function escribirRespuesta(correo, aplicacion, equipo, respuestas, estado, { pri
   const permitido = p && p.consentimiento
     && db.config.aplicaciones[aplicacion]?.estado === 'abierta'
     && db.codigos[codigo] === aplicacion
-    && db.lista[correo]?.equipo === equipo
+    && fichaParaCoev(db.lista[correo], aplicacion)?.equipo === equipo
     && previo?.estado !== 'enviado';
   if (!permitido) throw error('no-permitido', 'No fue posible guardar: la encuesta puede estar cerrada o ya fue enviada.');
   const t = ahora();
@@ -217,6 +217,43 @@ export async function fijarProrroga(correo, aplicacion, hastaMs) {
   p.prorrogas = { ...(p.prorrogas || {}) };
   if (hastaMs) p.prorrogas[aplicacion] = hastaMs; else delete p.prorrogas[aplicacion];
   escribir(db);
+}
+
+export async function registrarCoevDocente(correo, aplicacion, datos, correos, { origen = 'Correo digitado por docente', observacion = '' } = {}) {
+  const db = leer();
+  const ficha = fichaCon(db, correo);
+  if (!ficha) throw error('no-en-lista', 'La estudiante no está en la lista del curso.');
+  const t = ahora();
+  const p = db.participantes[correo] ||= { correo, creado: t, respuestas: {} };
+  p.respuestas ||= {};
+  p.respuestas[aplicacion] = {
+    aplicacion, equipo: fichaParaCoev(ficha, aplicacion).equipo, estado: 'enviado', version: VERSION_COEV,
+    ...limpiarCoev(datos, correos), comentario: datos?.comentario || '', origen, observacion, enviado: t, actualizado: t, inicio: t
+  };
+  escribir(db);
+}
+
+export async function moverEquipoCoev(correo, desdeAplicacion, nuevoEquipo) {
+  const db = leer();
+  if (!COEV_IDS.includes(desdeAplicacion)) throw error('aplicacion', 'Entrega desconocida.');
+  const equipo = String(nuevoEquipo || '').trim().padStart(2, '0');
+  if (!/^\d{2,}$/.test(equipo) || !db.lista[correo]) throw error('equipo', 'Equipo o estudiante no válido.');
+  const lista = Object.values(db.lista);
+  const desde = COEV_IDS.indexOf(desdeAplicacion);
+  const fotos = Object.fromEntries(COEV_IDS.map(ap => [ap, lista.map(f => ({ ...f, equipo: f.equiposCoev?.[ap] || f.equipo }))]));
+  for (const ap of COEV_IDS.slice(desde)) fotos[ap].find(f => f.correo === correo).equipo = equipo;
+  for (const ap of COEV_IDS) {
+    const comp = companerosPorCorreo(fotos[ap]);
+    for (const f of fotos[ap]) {
+      const o = db.lista[f.correo]; o.equiposCoev ||= {}; o.companerosCoev ||= {};
+      o.equiposCoev[ap] = f.equipo; o.companerosCoev[ap] = comp[f.correo];
+    }
+  }
+  db.lista[correo].equipo = equipo;
+  const comp = companerosPorCorreo(Object.values(db.lista));
+  for (const f of Object.values(db.lista)) f.companeros = comp[f.correo];
+  escribir(db);
+  return { equipo, aplicaciones: COEV_IDS.slice(desde) };
 }
 
 export async function sincronizarCompaneros() {
@@ -307,7 +344,7 @@ export async function listarLista() { return Object.values(clon(leer().lista)); 
 
 export async function cargarLista(filas) {
   const db = leer();
-  db.lista = Object.fromEntries(filas.map(f => [f.correo, { correo: f.correo, nombre: f.nombre, equipo: f.equipo }]));
+  db.lista = Object.fromEntries(filas.map(f => [f.correo, { ...db.lista[f.correo], correo: f.correo, nombre: f.nombre, equipo: f.equipo }]));
   escribir(db);
 }
 

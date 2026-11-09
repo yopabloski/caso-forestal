@@ -70,12 +70,12 @@ service cloud.firestore {
           allow get, list: if admin() || miembro(curso, correo);
           allow create: if admin() || (miembro(curso, correo)
             && request.resource.data.aplicacion == aplicacion && indice(request.resource.data.codigo, curso, aplicacion)
-            && get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.equipo == request.resource.data.equipo
+            && get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.get('equiposCoev', {}).get(aplicacion, get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.equipo) == request.resource.data.equipo
             && plazo(curso, aplicacion, correo));
           allow update: if admin() || (miembro(curso, correo)
             && resource.data.estado != 'enviado' && request.resource.data.aplicacion == aplicacion
             && indice(request.resource.data.codigo, curso, aplicacion)
-            && get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.equipo == request.resource.data.equipo
+            && get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.get('equiposCoev', {}).get(aplicacion, get(/databases/$(database)/documents/fcsCursos/$(curso)/lista/$(correo)).data.equipo) == request.resource.data.equipo
             && plazo(curso, aplicacion, correo));
           allow delete: if admin();
         }
