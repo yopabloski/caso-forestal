@@ -1,11 +1,11 @@
 // Caso Forestal · panel docente de la auto y coevaluación.
-import { store, modo } from './services/store.js';
+import { store, modo } from './services/store.js?rev=20261109-equipos';
 import { normalizarCodigo } from './domain/identidad.js';
 import {
   ENTREGAS, COEV_IDS, cierrePorDefecto, msDesdeLocalChile, localChileDesdeMs, textoPlazo,
   analizarAplicacion, notaIndividual, factorValido, notaEquipoValida, filasRespuestas, filasConsolidado,
   companerosPorCorreo, companerosIguales, listaParaCoev, fichaParaCoev, integrantesDe, completitudCoev, NOTAS, DESCUENTO_SIN_COEV
-} from './domain/coevaluacion.js';
+} from './domain/coevaluacion.js?rev=20261109-equipos';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -11,7 +11,7 @@ import { VERSION_ENCUESTA, limpiarRespuestas } from '../domain/encuesta.js';
 import { configInicial, APLICACION_IDS } from '../domain/modelo.js';
 import { rutasCurso } from '../domain/rutas-curso.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, fichaParaCoev, limpiarCoev } from '../domain/coevaluacion.js';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, fichaParaCoev, limpiarCoev } from '../domain/coevaluacion.js?rev=20261109-equipos';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 

@@ -1,9 +1,9 @@
 // Caso Forestal · auto y coevaluación (página del estudiante, pensada para el teléfono).
-import { store, modo } from './services/store.js';
+import { store, modo } from './services/store.js?rev=20261109-equipos';
 import {
   ENTREGAS, esCoev, NOTAS, REFERENCIA_NOTA, PREGUNTAS, PREGUNTA_FINAL, MIN_TEXTO, MAX_TEXTO,
   integrantesDe, fichaParaCoev, completitudCoev, plazoVigente, plazoEfectivo, textoPlazo
-} from './domain/coevaluacion.js';
+} from './domain/coevaluacion.js?rev=20261109-equipos';
 import { correoValido, normalizarCorreo, rutValido, normalizarRut, formatearRut, normalizarCodigo } from './domain/identidad.js';
 
 const $ = s => document.querySelector(s);

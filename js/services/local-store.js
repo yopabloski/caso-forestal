@@ -8,7 +8,7 @@ import { normalizarCodigo, dvRut } from '../domain/identidad.js';
 import { VERSION, soloAutorizaciones, AUT_IDS } from '../domain/consentimiento.js';
 import { VERSION_ENCUESTA, limpiarRespuestas, itemsDe, ALTERNATIVAS } from '../domain/encuesta.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, fichaParaCoev, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, fichaParaCoev, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js?rev=20261109-equipos';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 
