@@ -42,6 +42,22 @@ input[aria-invalid="true"] { border-color: var(--error) !important; background: 
 
 .t-eq td { vertical-align: middle; }
 .t-eq td:first-child { min-width: 210px; }
+/* Selector compacto, con la misma forma y colores de las etiquetas del panel. */
+.t-eq select[data-descuento] {
+  appearance: none;
+  display: inline-block;
+  width: 100%; max-width: 10.5rem; min-width: 8.7rem;
+  margin-top: .45rem; padding: .38rem 1.8rem .38rem .72rem;
+  border: 1px solid var(--tinta-200); border-radius: 999px;
+  background: var(--tinta-50) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%233E5761' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right .65rem center / .8rem;
+  color: var(--tinta-700); font: 650 .75rem/1.25 var(--fuente);
+  text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.t-eq select[data-descuento]:hover { border-color: var(--agua-700); }
+.t-eq select[data-descuento]:focus-visible { outline: none; border-color: var(--agua); box-shadow: var(--anillo); }
+.t-eq select[data-descuento]:has(option[value="0.3"]:checked),
+.t-eq select[data-descuento]:has(option[value="0.5"]:checked) { background-color: var(--aviso-fondo); color: var(--aviso); border-color: var(--aviso-borde); }
+.t-eq select[data-descuento]:has(option[value="0"]:checked) { background-color: var(--agua-50); color: var(--agua-800); border-color: var(--agua-100); }
 .nota-ind { font: 750 1.1rem/1 var(--titulos); }
 .alerta { margin-top: .3rem; font-size: .8rem; color: var(--aviso); background: var(--aviso-fondo); border-radius: 8px; padding: .25rem .5rem; display: inline-block; }
 select.accion { width: auto; max-width: 11rem; padding: .35rem .5rem; border-radius: var(--radio-s); border: 1.5px solid var(--tinta-200); background: var(--hoja); font: inherit; font-size: .85rem; cursor: pointer; }
