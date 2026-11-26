@@ -1,11 +1,11 @@
 // Caso Forestal · panel docente de la auto y coevaluación.
-import { store, modo } from './services/store.js?rev=20261109-equipos';
+import { store, modo } from './services/store.js?rev=20261126-descuentos';
 import { normalizarCodigo } from './domain/identidad.js';
 import {
   ENTREGAS, COEV_IDS, cierrePorDefecto, msDesdeLocalChile, localChileDesdeMs, textoPlazo,
   analizarAplicacion, notaIndividual, factorValido, notaEquipoValida, filasRespuestas, filasConsolidado,
   companerosPorCorreo, companerosIguales, listaParaCoev, fichaParaCoev, integrantesDe, completitudCoev, NOTAS, DESCUENTO_SIN_COEV
-} from './domain/coevaluacion.js?rev=20261109-equipos';
+} from './domain/coevaluacion.js?rev=20261126-descuentos';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -78,7 +78,7 @@ async function cargar() {
     store.cargarConfig(), store.codigosVigentes(), store.listarLista(), store.listarParticipantes(),
     store.listarRespuestas(), store.leerCoevPrivado()
   ]);
-  Object.assign(D, { config, codigos, lista, participantes, respuestas, privado: { factores: privado.factores || {}, notasEquipo: privado.notasEquipo || {} } });
+  Object.assign(D, { config, codigos, lista, participantes, respuestas, privado: { factores: privado.factores || {}, notasEquipo: privado.notasEquipo || {}, descuentos: privado.descuentos || {} } });
   // Cada estudiante necesita ver a sus compañeros: se escriben en su ficha.
   const comp = companerosPorCorreo(lista);
   if (lista.some(f => !companerosIguales(f.companeros, comp[f.correo]))) {
@@ -196,7 +196,8 @@ function tarjetaEquipo(ap, eq, notaEq, fa) {
       <thead><tr><th>Integrante</th><th>Estado</th><th class="num">Auto</th><th class="num">Pares</th><th class="num">Dif.</th><th class="num">Factor</th><th class="num">Nota ind.</th><th></th></tr></thead>
       <tbody>${eq.miembros.map(m => {
         const f = fa[m.correo];
-        const ni = notaIndividual(notaEq, f, m.estado === 'enviado');
+        const desc = D.privado.descuentos[ap]?.[m.correo];
+        const ni = notaIndividual(notaEq, f, m.estado === 'enviado', desc);
         const pr = prorrogaDe(m.correo, ap);
         return `<tr>
           <td><b>${esc(m.nombre)}</b>${m.alertas.filter(a => a.tipo !== 'sin-respuesta').map(a => `<div class="alerta">${esc(a.texto)}</div>`).join('')}</td>
@@ -204,7 +205,7 @@ function tarjetaEquipo(ap, eq, notaEq, fa) {
           <td class="num">${n1(m.auto)}</td>
           <td class="num">${m.paresN ? `<b>${n1(m.paresMedia)}</b> <span class="tenue">(${m.paresN})</span>` : '—'}</td>
           <td class="num ${m.diferencia >= 1.5 ? 'txt-alerta' : ''}">${m.diferencia === null ? '—' : `${m.diferencia > 0 ? '+' : ''}${n1(m.diferencia)}`}</td>
-          <td class="num"><input class="factor" type="text" inputmode="decimal" data-factor="${esc(m.correo)}" value="${Number.isFinite(f) ? String(f).replace('.', ',') : ''}" placeholder="0 a 1" aria-label="Factor de ${esc(m.nombre)}"></td>
+          <td class="num"><input class="factor" type="text" inputmode="decimal" data-factor="${esc(m.correo)}" value="${Number.isFinite(f) ? String(f).replace('.', ',') : ''}" placeholder="0 a 1" aria-label="Factor de ${esc(m.nombre)}"><br><select data-descuento="${esc(m.correo)}" aria-label="Descuento de ${esc(m.nombre)}"><option value="auto" ${desc === undefined ? 'selected' : ''}>Automático</option><option value="0" ${desc === 0 ? 'selected' : ''}>Sin descuento</option><option value="0.3" ${desc === 0.3 ? 'selected' : ''}>Atraso −0,3</option><option value="0.5" ${desc === 0.5 ? 'selected' : ''}>No entrega −0,5</option></select></td>
           <td class="num"><b class="nota-ind">${ni === null ? '—' : n1(ni)}</b></td>
           <td><select class="accion" data-correo="${esc(m.correo)}" aria-label="Acciones">
             <option value="">…</option>
@@ -313,7 +314,7 @@ function enlazarCuerpo() {
     const eq = tr.closest('[data-equipo]').dataset.equipo;
     const correo = tr.querySelector('[data-factor]').dataset.factor;
     const m = V.an.equipos.find(x => x.equipo === eq).miembros.find(x => x.correo === correo);
-    const ni = notaIndividual(D.privado.notasEquipo[ap]?.[eq], D.privado.factores[ap]?.[correo], m.estado === 'enviado');
+    const ni = notaIndividual(D.privado.notasEquipo[ap]?.[eq], D.privado.factores[ap]?.[correo], m.estado === 'enviado', D.privado.descuentos[ap]?.[correo]);
     tr.querySelector('.nota-ind').textContent = ni === null ? '—' : n1(ni);
   };
   // Mientras se escribe en un campo (clave, cierre, factor, nota) el refresco
@@ -324,6 +325,13 @@ function enlazarCuerpo() {
     const t = e.target;
     const ap = V.sec;
     if (!ENTREGAS[ap]) return;
+    if (t.matches('[data-descuento]')) {
+      D.privado.descuentos[ap] = { ...(D.privado.descuentos[ap] || {}) };
+      if (t.value === 'auto') delete D.privado.descuentos[ap][t.dataset.descuento];
+      else D.privado.descuentos[ap][t.dataset.descuento] = Number(t.value);
+      recalcularFila(ap, t.closest('tr'));
+      guardarPrivado();
+    }
     if (t.matches('[data-factor]')) {
       const v = leerNum(t.value);
       if (v !== null && !factorValido(v)) { t.setAttribute('aria-invalid', 'true'); return toast('El factor va de 0 a 1.', true); }
@@ -482,7 +490,7 @@ function filasEvolucion() {
       fila[`e${n}_auto`] = m?.auto ?? '';
       fila[`e${n}_pares`] = m?.paresMedia ?? '';
       fila[`e${n}_factor`] = D.privado.factores[ap]?.[f.correo] ?? '';
-      fila[`e${n}_nota_individual`] = notaIndividual(D.privado.notasEquipo[ap]?.[f.equipo], D.privado.factores[ap]?.[f.correo], entrego) ?? '';
+      fila[`e${n}_nota_individual`] = notaIndividual(D.privado.notasEquipo[ap]?.[m?.equipo], D.privado.factores[ap]?.[f.correo], entrego, D.privado.descuentos[ap]?.[f.correo]) ?? '';
     }
     return fila;
   });
@@ -522,7 +530,8 @@ function renderConsolidado() {
 // filasConsolidado indexa por la etiqueta de la entrega.
 const privadoPorNombre = ap => ({
   factores: { [ENTREGAS[ap].nombre]: D.privado.factores[ap] || {} },
-  notasEquipo: { [ENTREGAS[ap].nombre]: D.privado.notasEquipo[ap] || {} }
+  notasEquipo: { [ENTREGAS[ap].nombre]: D.privado.notasEquipo[ap] || {} },
+  descuentos: { [ENTREGAS[ap].nombre]: D.privado.descuentos[ap] || {} }
 });
 
 function exportarEntrega(ap, que) {

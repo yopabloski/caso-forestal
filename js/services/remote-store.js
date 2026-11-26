@@ -11,7 +11,7 @@ import { VERSION_ENCUESTA, limpiarRespuestas } from '../domain/encuesta.js';
 import { configInicial, APLICACION_IDS } from '../domain/modelo.js';
 import { rutasCurso } from '../domain/rutas-curso.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, fichaParaCoev, limpiarCoev } from '../domain/coevaluacion.js?rev=20261109-equipos';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, companerosIguales, fichaParaCoev, limpiarCoev } from '../domain/coevaluacion.js?rev=20261126-descuentos';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 
@@ -413,9 +413,9 @@ export async function leerCoevPrivado() {
   return snap.exists() ? plano(snap.data()) : { factores: {}, notasEquipo: {} };
 }
 
-export async function guardarCoevPrivado({ factores, notasEquipo }) {
+export async function guardarCoevPrivado({ factores, notasEquipo, descuentos }) {
   const { db, F } = await sdk();
-  await F.setDoc(ref(F, db, rutas().privado.concat('coevaluacion')), { factores: factores || {}, notasEquipo: notasEquipo || {}, actualizado: F.serverTimestamp() });
+  await F.setDoc(ref(F, db, rutas().privado.concat('coevaluacion')), { factores: factores || {}, notasEquipo: notasEquipo || {}, descuentos: descuentos || {}, actualizado: F.serverTimestamp() }, { mergeFields: ['factores', 'notasEquipo', 'descuentos', 'actualizado'] });
 }
 
 // ---------- Docente ----------

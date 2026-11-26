@@ -8,7 +8,7 @@ import { normalizarCodigo, dvRut } from '../domain/identidad.js';
 import { VERSION, soloAutorizaciones, AUT_IDS } from '../domain/consentimiento.js';
 import { VERSION_ENCUESTA, limpiarRespuestas, itemsDe, ALTERNATIVAS } from '../domain/encuesta.js';
 import { cursoNuevo, MODULOS } from '../domain/curso.js';
-import { COEV_IDS, VERSION_COEV, companerosPorCorreo, fichaParaCoev, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js?rev=20261109-equipos';
+import { COEV_IDS, VERSION_COEV, companerosPorCorreo, fichaParaCoev, limpiarCoev, plazoVigente, cierrePorDefecto } from '../domain/coevaluacion.js?rev=20261126-descuentos';
 
 const APLICACIONES_CODIGO = ['inicio', 'cierre', 'verificador', 'autoevaluacion', 'coevaluacion', ...COEV_IDS];
 
@@ -302,9 +302,9 @@ export async function traspasarCoev({ origen, aplicacion, simular = true }) {
 }
 
 export async function leerCoevPrivado() { return clon(leer().coev || { factores: {}, notasEquipo: {} }); }
-export async function guardarCoevPrivado({ factores, notasEquipo }) {
+export async function guardarCoevPrivado({ factores, notasEquipo, descuentos }) {
   const db = leer();
-  db.coev = { factores: clon(factores || {}), notasEquipo: clon(notasEquipo || {}), actualizado: ahora() };
+  db.coev = { factores: clon(factores || {}), notasEquipo: clon(notasEquipo || {}), descuentos: clon(descuentos || {}), actualizado: ahora() };
   escribir(db);
 }
 

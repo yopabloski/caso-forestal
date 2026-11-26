@@ -254,9 +254,9 @@ export const DESCUENTO_SIN_COEV = 0.5;
 
 // Nota individual = nota del equipo × factor, menos 0,5 si no entregó la auto
 // y coevaluación; mínimo 1,0 y redondeada a un decimal.
-export function notaIndividual(notaEquipo, factor, entrego) {
+export function notaIndividual(notaEquipo, factor, entrego, descuento = entrego ? 0 : DESCUENTO_SIN_COEV) {
   if (!Number.isFinite(notaEquipo) || !Number.isFinite(factor)) return null;
-  const n = notaEquipo * factor - (entrego ? 0 : DESCUENTO_SIN_COEV);
+  const n = notaEquipo * factor - descuento;
   return Math.max(1, Math.round(n * 10) / 10);
 }
 
@@ -286,6 +286,7 @@ export function filasRespuestas(analisis, entrega) {
 export function filasConsolidado(analisis, entrega, privado) {
   const f = privado?.factores?.[entrega] || {};
   const ne = privado?.notasEquipo?.[entrega] || {};
+  const descuentos = privado?.descuentos?.[entrega] || {};
   return analisis.equipos.flatMap(e => e.miembros.map(m => {
     const entrego = m.estado === 'enviado';
     const notaEq = ne[e.equipo];
@@ -295,9 +296,9 @@ export function filasConsolidado(analisis, entrega, privado) {
       respondio: entrego ? 'Sí' : 'No',
       autoevaluacion: m.auto ?? '', nota_pares: m.paresMedia ?? '', n_pares: m.paresN,
       nota_equipo: Number.isFinite(notaEq) ? notaEq : '',
-      descuento: entrego ? 0 : DESCUENTO_SIN_COEV,
+      descuento: descuentos[m.correo] ?? (entrego ? 0 : DESCUENTO_SIN_COEV),
       factor: Number.isFinite(factor) ? factor : '',
-      nota_individual: notaIndividual(notaEq, factor, entrego) ?? '',
+      nota_individual: notaIndividual(notaEq, factor, entrego, descuentos[m.correo]) ?? '',
       alertas: m.alertas.filter(a => a.tipo !== 'sin-respuesta').map(a => a.texto).join(' ')
     };
   }));
